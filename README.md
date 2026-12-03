@@ -20,7 +20,7 @@
 
 ---
 
-Create a Minecraft, Valheim, or Palworld server from a form in your browser, then start, stop, monitor, and back it up from the same place. Each server is a Docker container on the host; worlds live in Docker volumes you can browse, upload to, and download as a zip straight from the UI.
+Create a Minecraft, Valheim, Palworld, or ARK: Survival Evolved server from a form in your browser, then start, stop, monitor, and back it up from the same place. Each server is a Docker container on the host; worlds live in Docker volumes you can browse, upload to, and download as a zip straight from the UI.
 
 **Features**
 
@@ -73,6 +73,7 @@ Details, requirements, and configuration below.
 - Node.js 20+ and npm — only needed for local development; the containers build their own
 - Disk space for game images and worlds (the Minecraft image alone is a few GB)
 - Enough RAM for the servers you intend to run, plus headroom for the host
+- ARK: Survival Evolved needs **at least 8 GB RAM** and about **25 GB of disk per server**. Its first start downloads the game server through SteamCMD and then loads the map, which takes **15–30 minutes**; the card says *started* long before players can join, so follow progress in Dozzle. LSM pins ARK to Steam's frozen **`preaquatica`** branch (the last build before the Aquatica DLC: the server reports v358.24, clients on that branch show v358.26); every player must pick the same branch in Steam → ARK → *Properties → Betas*, or they can't join. Deleting a server keeps its Docker volume, so remove it with `docker volume rm <server-name>` to get the disk space back.
 
 ## Setup
 
@@ -143,6 +144,7 @@ Any VPN works — LSM neither knows nor cares which one you use. It just serves 
 | Minecraft | TCP | 25565 upward, one per server |
 | Valheim | UDP | 7000 upward, **two** per server (`port` and `port+1`) |
 | Palworld | UDP | 8211 upward, one per server |
+| ARK: Survival Evolved | UDP | 7777 upward, **three** per server (`port`, `port+1`, and `port+2` for the Steam query) |
 
 Each server's actual port is shown on its card in the UI. Over a mesh VPN all of this works untouched — no per-port setup, no forwarding.
 
@@ -153,7 +155,7 @@ Each server's actual port is shown on its card in the UI. Over a mesh VPN all of
 3. **Authorize them onto your network.** Every product words this differently — Tailscale shares a single device by invite link, ZeroTier authorizes members into a network ID, WireGuard means adding each peer's public key. Whatever the mechanism, only add people you actually trust: **anyone on the VPN can reach the LSM web UI, and the UI has no login.**
 4. **Find the host's VPN address or name.** Most mesh VPNs also give you a hostname (Tailscale's MagicDNS makes the host reachable as just `hostname`), which is friendlier than an address that can change.
 5. **Open the UI** at `http://<host-vpn-name-or-address>` — for example `http://myhost/serverList`. That's the same interface you'd see locally.
-6. **Connect game clients** to `<host-vpn-name-or-address>:<port>`, where the port is shown on each server's card in the UI. In Minecraft that goes in *Add Server*; in Valheim, *Join Game → Add server*.
+6. **Connect game clients** to `<host-vpn-name-or-address>:<port>`, where the port is shown on each server's card in the UI. In Minecraft that goes in *Add Server*; in Valheim, *Join Game → Add server*; in ARK (client on the `preaquatica` beta), add `<host-ip>:<port+2>` under Steam → *View → Game Servers → Favorites*, then launch ARK, open *Join ARK*, set the session filter to **Favorites** (with *Show Password Protected Servers* ticked) and join from there; ARK asks for the server password. Don't use Steam's own *Connect* button (ARK fails with "Unable to query server info for invite"), and the console's `open <host>:<port>` gets rejected because it sends no password. ARK servers won't appear in the normal in-game server list over a VPN.
 
 > **Tip for the operator:** don't hand your players raw addresses that can change — give them the hostname. And write your friends a short guide with *your* network's specifics; a screenshot-by-screenshot walkthrough saves you repeating yourself. Keep any invite link private to the people you're inviting — it is effectively a key to your network.
 
@@ -228,17 +230,18 @@ This repository contains no third-party game code or binaries. Game servers run 
 | Minecraft | `itzg/minecraft-server` | <https://github.com/itzg/docker-minecraft-server> |
 | Valheim | `lloesche/valheim-server` | <https://github.com/lloesche/valheim-server-docker> |
 | Palworld | `thijsvanloef/palworld-server-docker` | <https://github.com/thijsvanloef/palworld-server-docker> |
+| ARK: Survival Evolved | `hermsi/ark-server` | <https://github.com/Hermsi1337/docker-ark-server> |
 
 It also runs `mysql:8`, `nginx:alpine`, `node:20-slim`, and `amir20/dozzle`. Node dependencies are MIT / Apache-2.0 / ISC / BSD licensed.
 
 ### Trademarks and game terms of service
 
-Minecraft is a trademark of Mojang Synergies AB / Microsoft. Valheim is a trademark of Iron Gate AB. Palworld is a trademark of Pocketpair, Inc. This project is **not affiliated with, endorsed by, or sponsored by** any of them, and uses their names only to identify which game server software it can launch.
+Minecraft is a trademark of Mojang Synergies AB / Microsoft. Valheim is a trademark of Iron Gate AB. Palworld is a trademark of Pocketpair, Inc. ARK: Survival Evolved is a trademark of Studio Wildcard. This project is **not affiliated with, endorsed by, or sponsored by** any of them, and uses their names only to identify which game server software it can launch.
 
 **You are the server operator, and the game publishers' terms apply to you:**
 
 - Running a Minecraft server means accepting the [Minecraft EULA](https://www.minecraft.net/eula) and Mojang's [commercial usage guidelines](https://www.minecraft.net/usage-guidelines). For convenience this application sets `EULA=TRUE` on the Minecraft container by default — **by creating a Minecraft server with it you are accepting that EULA yourself.** If you don't accept it, don't create Minecraft servers.
-- Valheim and Palworld dedicated servers are likewise subject to their publishers' EULAs and server-hosting terms.
+- Valheim, Palworld, and ARK: Survival Evolved dedicated servers are likewise subject to their publishers' EULAs and server-hosting terms.
 - Nothing here distributes or circumvents any game client, license check, or paid content. Your players still need their own legitimately purchased copies.
 
 ---

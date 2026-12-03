@@ -62,6 +62,7 @@ async function createContainer(settings: ServerSettingsS, manifest: GameManifest
         name: settings.core_settings.name,
         Env: manifest.env,
         ExposedPorts,
+        ...(manifest.stopTimeoutSeconds !== undefined && { StopTimeout: manifest.stopTimeoutSeconds }),
         HostConfig: {
             PortBindings,
             Binds: [...manifest.worldVolumes, ...manifest.supportVolumes].map(v => toBind(settings.core_settings.name, v)),

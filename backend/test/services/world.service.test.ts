@@ -17,7 +17,11 @@ vi.mock('../../src/services/game.service.js', () => ({
   getManifest: vi.fn(),
 }))
 
-import { streamWorldDownload, streamZip } from '../../src/services/world.service.js'
+import { streamWorldDownload, streamZip, getWorldHostPaths } from '../../src/services/world.service.js'
+import { MissingSaveFolderError } from '../../src/services/errors.js'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { getManifest } from '../../src/services/game.service.js'
 
 const baseServer: ServerSettingsS = {
@@ -166,5 +170,41 @@ describe('streamWorldDownload', () => {
     mocks.volume.inspect.mockRejectedValue(new Error('Volume not found'))
     const res = mockRes()
     await expect(streamWorldDownload(baseServer, res)).rejects.toThrow('Volume not found')
+  })
+})
+describe('getWorldHostPaths with subPath', () => {
+  const arkManifest = (): GameManifestS => ({
+    ...emptyVolumeManifest,
+    worldVolumes: [{ path: '/app', subPath: 'server/ShooterGame/Saved' }],
+  })
+
+  it('roots the volume at its subPath', async () => {
+    const mount = await fs.mkdtemp(path.join(os.tmpdir(), 'lsm-world-'))
+    await fs.mkdir(path.join(mount, 'server/ShooterGame/Saved'), { recursive: true })
+    mocks.volume.inspect.mockResolvedValue({ Mountpoint: mount })
+
+    const paths = await getWorldHostPaths(baseServer, arkManifest())
+
+    expect(paths).toEqual([path.join(mount, 'server/ShooterGame/Saved')])
+    await fs.rm(mount, { recursive: true, force: true })
+  })
+
+  it('throws MissingSaveFolderError before the server has created the folder', async () => {
+    const mount = await fs.mkdtemp(path.join(os.tmpdir(), 'lsm-world-'))
+    mocks.volume.inspect.mockResolvedValue({ Mountpoint: mount })
+
+    const err = await getWorldHostPaths(baseServer, arkManifest()).catch(e => e)
+
+    expect(err).toBeInstanceOf(MissingSaveFolderError)
+    expect(err.message).toBe("This server hasn't created its save folder yet. Start it once first.")
+    await fs.rm(mount, { recursive: true, force: true })
+  })
+
+  it('returns the mountpoint unchanged when there is no subPath', async () => {
+    mocks.volume.inspect.mockResolvedValue({ Mountpoint: '/does/not/need/to/exist' })
+
+    const paths = await getWorldHostPaths(baseServer, { ...emptyVolumeManifest, worldVolumes: [{ path: '/data' }] })
+
+    expect(paths).toEqual(['/does/not/need/to/exist'])
   })
 })

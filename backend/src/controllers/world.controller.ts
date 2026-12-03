@@ -3,8 +3,9 @@ import { DbService } from '../repository/db.repository.js';
 import { ZodError } from 'zod';
 import { WorldRequestSchema } from '@lsm/shared';
 import type { WorldRequestS } from '@lsm/shared';
-import { streamWorldDownload} from '../services/world.service.js';
+import { streamWorldDownload, getWorldHostPaths } from '../services/world.service.js';
 import { streamPathDownload } from '../services/file.service.js';
+import { MissingSaveFolderError } from '../services/errors.js';
 
 
 const db = new DbService();
@@ -15,7 +16,7 @@ const db = new DbService();
 /// </summary>
 const downloadWorld = async (req: Request, res: Response) => {
     try {
-        const { name , created_by, vol, path}: WorldRequestS = WorldRequestSchema.parse(req.query);
+        const { name , created_by, vol, path, check }: WorldRequestS = WorldRequestSchema.parse(req.query);
 
         console.log('[downloadWorld] looking up server:', JSON.stringify(name));
         const server = await db.getServerByName(name);
@@ -28,6 +29,11 @@ const downloadWorld = async (req: Request, res: Response) => {
             return res.status(400).json(({ error: "Stop the server before downloading" }));
         }
 
+        if (check) {
+            await getWorldHostPaths(server);
+            return res.status(204).end();
+        }
+
         if (path) {
             await streamPathDownload(server, res, path);
         } else {
@@ -37,6 +43,9 @@ const downloadWorld = async (req: Request, res: Response) => {
     } catch (err: unknown) {
         if (err instanceof ZodError) {
             return res.status(400).json(({ error: "Invalid request", details: err.issues.toString() }));
+        }
+        if (err instanceof MissingSaveFolderError) {
+            return res.status(409).json(({ error: err.message }));
         }
         if (err instanceof Error) {
             return res.status(500).json(({ error: "Failed to download world", details: err.message }));

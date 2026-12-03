@@ -1,7 +1,7 @@
 import { ref, computed, toValue, type MaybeRefOrGetter } from 'vue';
 import type { ServerSettingsS, FileEntryS } from '@lsm/shared';
 import { useFileStore } from '@/stores/fileStore';
-import { useWorldStore } from '@/stores/worldStore';
+import { useWorldStore, type DownloadTarget } from '@/stores/worldStore';
 
 export function useFileManager(server: MaybeRefOrGetter<ServerSettingsS>) {
     const store = useFileStore();
@@ -73,13 +73,22 @@ export function useFileManager(server: MaybeRefOrGetter<ServerSettingsS>) {
         }
     }
 
+    async function startDownload(target: DownloadTarget) {
+        error.value = null;
+        try {
+            await worldStore.downloadWorld(toValue(server), target);
+        } catch (e) {
+            error.value = e instanceof Error ? e.message : 'Failed to download';
+        }
+    }
+
     function downloadVolume(volIndex: number) {
-        worldStore.downloadWorld(toValue(server), { vol: volIndex });
+        return startDownload({ vol: volIndex });
     }
 
     function downloadEntry(entry: FileEntryS) {
         const path = cwd.value ? `${cwd.value}/${entry.name}` : entry.name;
-        worldStore.downloadWorld(toValue(server), { path, isDir: entry.type === 'dir' });
+        return startDownload({ path, isDir: entry.type === 'dir' });
     }
 
     return {

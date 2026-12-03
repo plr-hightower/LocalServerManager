@@ -782,6 +782,23 @@ describe('recreateServer', () => {
     expect(db.updateServerSettings.mock.calls[0][1].core_settings.ram_alloc_mb).toBe(8192)
   })
 
+  it('rejects shrinking an ark server below its 8 GB floor', async () => {
+    const arkServer = {
+      core_settings: { ...stoppedServer.core_settings, game_container: 'ark', ram_alloc_mb: 8192, host_port: 7777, default_host_port: '7777' },
+      game_settings: { game: 'ark', SERVER_MAP: 'TheIsland', SERVER_PASSWORD: 'p', ADMIN_PASSWORD: 'a', GAME_MOD_IDS: '', DISABLE_BATTLEYE: true },
+    } as ServerSettingsS
+    const db = makeDbMock({ getServerByName: vi.fn().mockResolvedValue(arkServer) })
+
+    const res = mockRes()
+    await serverController.recreateServer(
+      mockReq({ name: 'test-server', password: 'secret', ram_alloc_mb: 4096 }), res)
+
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(vi.mocked(res.json).mock.calls[0][0]).toEqual({ error: 'ark needs at least 8 GB of RAM.' })
+    expect(dockerService.recreateContainer).not.toHaveBeenCalled()
+    expect(db.updateServerSettings).not.toHaveBeenCalled()
+  })
+
   it('rejects a ram_alloc_mb the host cannot fit', async () => {
     const db = makeDbMock({
       getServerByName: vi.fn().mockResolvedValue(stoppedServer),

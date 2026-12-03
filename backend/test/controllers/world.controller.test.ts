@@ -12,6 +12,7 @@ vi.mock('../../src/repository/db.repository.js', () => ({
 
 vi.mock('../../src/services/world.service.js', () => ({
   streamWorldDownload: vi.fn().mockResolvedValue(undefined),
+  getWorldHostPaths: vi.fn().mockResolvedValue(['/vol/a']),
 }))
 
 vi.mock('../../src/services/file.service.js', () => ({
@@ -19,13 +20,15 @@ vi.mock('../../src/services/file.service.js', () => ({
 }))
 
 import { worldController } from '../../src/controllers/world.controller.js'
-import { streamWorldDownload } from '../../src/services/world.service.js'
+import { streamWorldDownload, getWorldHostPaths } from '../../src/services/world.service.js'
 import { streamPathDownload } from '../../src/services/file.service.js'
+import { MissingSaveFolderError } from '../../src/services/errors.js'
 
 function mockRes(): Response {
   return {
     status: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
+    end: vi.fn().mockReturnThis(),
   } as unknown as Response
 }
 
@@ -126,6 +129,14 @@ describe('downloadWorld', () => {
     const res = mockRes()
     await worldController.downloadWorld(req, res)
     expect(res.status).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 before the save folder exists', async () => {
+    dbMock.getServerByName.mockResolvedValue(stoppedServer)
+    vi.mocked(streamWorldDownload).mockRejectedValueOnce(new MissingSaveFolderError())
+    const res = mockRes()
+    await worldController.downloadWorld(mockReq({ name: 'goonab2', created_by: 'admin' }), res)
+    expect(res.status).toHaveBeenCalledWith(409)
   })
 
   it('returns 500 when streamWorldDownload throws', async () => {
@@ -230,5 +241,44 @@ describe('downloadWorld with a path', () => {
     await worldController.downloadWorld(req, res)
     expect(streamWorldDownload).toHaveBeenCalledWith(stoppedServer, res, 0)
     expect(streamPathDownload).not.toHaveBeenCalled()
+  })
+})
+describe('downloadWorld check (pre-flight before the browser download)', () => {
+  const checkQuery = { name: 'goonab2', created_by: 'admin', check: '1' }
+
+  it('answers 204 without streaming anything', async () => {
+    dbMock.getServerByName.mockResolvedValue(stoppedServer)
+    const res = mockRes()
+    await worldController.downloadWorld(mockReq(checkQuery), res)
+    expect(res.status).toHaveBeenCalledWith(204)
+    expect(res.end).toHaveBeenCalled()
+    expect(streamWorldDownload).not.toHaveBeenCalled()
+    expect(streamPathDownload).not.toHaveBeenCalled()
+  })
+
+  it('resolves the world folders so a missing save folder is reported', async () => {
+    dbMock.getServerByName.mockResolvedValue(stoppedServer)
+    vi.mocked(getWorldHostPaths).mockRejectedValueOnce(new MissingSaveFolderError())
+    const res = mockRes()
+    await worldController.downloadWorld(mockReq(checkQuery), res)
+    expect(res.status).toHaveBeenCalledWith(409)
+    expect(res.json).toHaveBeenCalledWith({ error: "This server hasn't created its save folder yet. Start it once first." })
+  })
+
+  it('still refuses a running server', async () => {
+    dbMock.getServerByName.mockResolvedValue({
+      ...stoppedServer,
+      core_settings: { ...stoppedServer.core_settings, status: 'started' },
+    })
+    const res = mockRes()
+    await worldController.downloadWorld(mockReq(checkQuery), res)
+    expect(res.status).toHaveBeenCalledWith(400)
+  })
+
+  it('rejects a check value other than 1', async () => {
+    dbMock.getServerByName.mockResolvedValue(stoppedServer)
+    const res = mockRes()
+    await worldController.downloadWorld(mockReq({ ...checkQuery, check: 'yes' }), res)
+    expect(res.status).toHaveBeenCalledWith(400)
   })
 })

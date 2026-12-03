@@ -128,6 +128,18 @@ describe('createContainer', () => {
     expect(call.name).toBe('test-server')
   })
 
+  it('sets StopTimeout when the manifest asks for a longer stop', async () => {
+    await createContainer(baseServer, { ...baseManifest, stopTimeoutSeconds: 300 })
+    const call = mocks.dockerInstance.createContainer.mock.calls[0][0]
+    expect(call.StopTimeout).toBe(300)
+  })
+
+  it('leaves StopTimeout unset otherwise (Docker default)', async () => {
+    await createContainer(baseServer, baseManifest)
+    const call = mocks.dockerInstance.createContainer.mock.calls[0][0]
+    expect('StopTimeout' in call).toBe(false)
+  })
+
   it('sets Memory from ram_alloc_mb converted to bytes', async () => {
     await createContainer(baseServer, baseManifest)
     const call = mocks.dockerInstance.createContainer.mock.calls[0][0]

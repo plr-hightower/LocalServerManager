@@ -11,6 +11,11 @@ export const VolumeMountSchema = z.object({
     // avoid every volume collapsing onto the same server-named volume). Games
     // with a single volume (Minecraft, Valheim) can omit this.
     label: z.string().regex(/^[a-zA-Z0-9_-]+$/).optional(),
+    // folder inside the volume that download and the file manager treat as root
+    subPath: z.string().refine(
+        p => p.length > 0 && !p.startsWith('/') && !p.split('/').includes('..'),
+        "Must be a relative path and cannot contain '..'"
+    ).optional(),
 });
 
 export const FileOwnerSchema = z.object({
@@ -30,6 +35,8 @@ export const GameManifestSchema = z.object({
     // Steam hosted games need to have this true since steam gets the port in the container
     // hence we gotta map that shit to itself inside aswell
     useHostPort: z.boolean().default(false),
+    // Docker StopTimeout in seconds; omit for the 10 s default
+    stopTimeoutSeconds: z.number().int().positive().optional(),
 });
 
 export const ContainerStatSchema = z.object({
@@ -55,6 +62,8 @@ export const WorldRequestSchema = CoreServerSettingsSchema
     .extend({
         vol: z.coerce.number().int().min(0).optional(),
         path: FilePathSchema.optional(),
+        // "1" = validate only and answer 204
+        check: z.literal("1").optional(),
     });
 
 

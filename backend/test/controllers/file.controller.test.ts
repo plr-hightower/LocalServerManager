@@ -30,6 +30,7 @@ const fsMock = vi.hoisted(() => ({ rename: vi.fn(), copyFile: vi.fn(), rm: vi.fn
 vi.mock('fs/promises', () => ({ default: fsMock }))
 
 import { fileController } from '../../src/controllers/file.controller.js'
+import { MissingSaveFolderError } from '../../src/services/errors.js'
 
 function mockRes(): Response {
   return {
@@ -76,6 +77,16 @@ beforeEach(() => {
 })
 
 describe('listFiles', () => {
+  it('returns 409 with a clear message before the save folder exists', async () => {
+    dbMock.getServerByName.mockResolvedValue(stoppedServer)
+    svc.verifyManagerPassword.mockResolvedValue(true)
+    svc.listDirectory.mockRejectedValue(new MissingSaveFolderError())
+    const res = mockRes()
+    await fileController.listFiles(mockReq(validBody), res)
+    expect(res.status).toHaveBeenCalledWith(409)
+    expect(res.json).toHaveBeenCalledWith({ error: "This server hasn't created its save folder yet. Start it once first." })
+  })
+
   it('returns 400 on invalid body (missing password)', async () => {
     const res = mockRes()
     await fileController.listFiles(mockReq({ name: 'srv', created_by: 'admin' }), res)

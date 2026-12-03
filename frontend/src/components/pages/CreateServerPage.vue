@@ -95,9 +95,9 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed } from 'vue';
+import { reactive, ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { GameEnum, RamAllocMbEnum, type GameE, type RamAllocMbE, type CreateServerRequestS } from '@lsm/shared';
+import { GameEnum, RamAllocMbEnum, minRamFor, type GameE, type RamAllocMbE, type CreateServerRequestS } from '@lsm/shared';
 import { useServerStore } from '@/stores/serverStore';
 import { useServerForm, type FormField } from '@/composables/useServerForm';
 
@@ -107,7 +107,6 @@ const router = useRouter();
 const store = useServerStore();
 
 const games = GameEnum.options;
-const ramOptions = RamAllocMbEnum.values;
 
 const core = reactive({
     name: '',
@@ -116,6 +115,16 @@ const core = reactive({
     max_num_players: 5,
     created_by: 'unknown user',
     manager_password: '',
+});
+
+// hide sizes below the game's RAM floor
+const ramOptions = computed(() => [...RamAllocMbEnum.values]
+    .filter(r => r >= minRamFor(core.game_container)));
+
+// bump RAM up when the new game needs more
+watch(() => core.game_container, (game) => {
+    const min = minRamFor(game);
+    if (core.ram_alloc_mb < min) core.ram_alloc_mb = min as RamAllocMbE;
 });
 
 const adminPassword = ref('');

@@ -1,5 +1,15 @@
-import { describe, it, expect } from 'vitest';
-import { downloadFilename } from './worldStore';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import type { ServerSettingsS } from '@lsm/shared';
+
+const apiMock = vi.hoisted(() => ({
+    get: vi.fn(),
+    getUri: vi.fn((cfg: { url: string; params: Record<string, unknown> }) =>
+        `/api${cfg.url}?${new URLSearchParams(cfg.params as Record<string, string>)}`),
+}));
+vi.mock('@/services/http', () => ({ api: apiMock }));
+
+import { downloadFilename, useWorldStore } from './worldStore';
 
 describe('downloadFilename', () => {
     it('names the whole-world archive after the server', () => {
@@ -28,5 +38,39 @@ describe('downloadFilename', () => {
 
     it('does not append .zip for a file', () => {
         expect(downloadFilename('goonab2', { path: 'vol0/world/region', isDir: false })).toBe('region');
+    });
+});
+
+describe('downloadWorld', () => {
+    const server = { core_settings: { name: 'dino', created_by: 'admin' } } as ServerSettingsS;
+    let link: { href: string; download: string; click: ReturnType<typeof vi.fn> };
+
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        vi.clearAllMocks();
+        link = { href: '', download: '', click: vi.fn() };
+        vi.stubGlobal('document', { createElement: vi.fn(() => link) });
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('checks the download with the server before starting it', async () => {
+        apiMock.get.mockResolvedValue({ status: 204 });
+
+        await useWorldStore().downloadWorld(server, { vol: 0 });
+
+        expect(apiMock.get).toHaveBeenCalledWith('/world/download', {
+            params: { name: 'dino', created_by: 'admin', vol: 0, check: '1' },
+        });
+        expect(link.click).toHaveBeenCalledOnce();
+        expect(link.href).not.toContain('check=');
+        expect(link.download).toBe('dino_vol0.zip');
+    });
+
+    it('surfaces the server error and does not start the download', async () => {
+        apiMock.get.mockRejectedValue(new Error("This server hasn't created its save folder yet. Start it once first."));
+
+        await expect(useWorldStore().downloadWorld(server)).rejects.toThrow('Start it once first.');
+        expect(link.click).not.toHaveBeenCalled();
     });
 });

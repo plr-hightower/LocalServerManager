@@ -14,6 +14,7 @@
         >
             {{ downloadPending ? '…' : 'Download World Files' }}
         </button>
+        <p v-if="showDownload && downloadError" class="field-error">{{ downloadError }}</p>
     </div>
 </template>
 
@@ -25,7 +26,7 @@ import { useWorldManager } from '@/composables/useWorldManager';
 
 const props = defineProps<{ server: ServerSettingsS; showDownload?: boolean }>();
 const { start, stop, pending } = useServerStatus(() => props.server);
-const { download, pending: downloadPending } = useWorldManager(() => props.server);
+const { download, pending: downloadPending, error: downloadError } = useWorldManager(() => props.server);
 
 const isRunning = computed(() =>
     ['started', 'starting'].includes(props.server.core_settings.status),

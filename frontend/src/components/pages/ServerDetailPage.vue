@@ -52,7 +52,7 @@
                     <div v-else>
                         <span class="label">RAM</span>
                         <select class="select" v-model.number="ramAllocMb">
-                            <option v-for="opt in RAM_OPTIONS" :key="opt" :value="opt">{{ opt / 1024 }} GB</option>
+                            <option v-for="opt in ramOptions" :key="opt" :value="opt">{{ opt / 1024 }} GB</option>
                         </select>
                     </div>
                 </div>
@@ -82,7 +82,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useServerStore } from '@/stores/serverStore';
-import { RamAllocMbEnum, type ServerSettingsS } from '@lsm/shared';
+import { RamAllocMbEnum, minRamFor, type ServerSettingsS } from '@lsm/shared';
 import { useServerForm } from '@/composables/useServerForm';
 import { useHealthCheck } from '@/composables/useHealthCheck';
 import ServerControls from '@/components/server/ServerControls.vue';
@@ -101,7 +101,9 @@ const { fields, model, validateField } = useServerForm(
     { initial: () => server.value?.game_settings, readonly: true },
 );
 
-const RAM_OPTIONS = RamAllocMbEnum.values;
+// hide sizes below the game's RAM floor
+const ramOptions = computed(() => [...RamAllocMbEnum.values]
+    .filter(r => r >= minRamFor(server.value?.core_settings.game_container ?? 'minecraft')));
 
 // hidden settings are omitted; legacy servers (no env_visibility) fall back to per-field defaults
 const visibleFields = computed(() => {

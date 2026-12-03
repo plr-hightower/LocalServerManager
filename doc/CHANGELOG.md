@@ -3,8 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- ARK: Survival Evolved support (`hermsi/ark-server`): three UDP ports per server, 8 GB RAM minimum, world download and file manager limited to the `Saved/` folder, 5-minute stop timeout so the world saves, pinned to the frozen `preaquatica` Steam branch (server v358.24, which Steam clients on that branch, v358.26, join).
 
 ### Fixed
+- World and file downloads now show the server's error (e.g. server still running, save folder not created yet) instead of the browser saving a failed download.
 
 ### Changed
 
