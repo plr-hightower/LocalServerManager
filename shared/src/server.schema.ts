@@ -161,6 +161,9 @@ export const PalworldSettingsSchema = z.object({
 });
 
 // ARK: Survival Evolved; name, players and ports come from core_settings.
+// ARK passes passwords in a ?Key=Value launch URL, so separators would break it
+const ARK_PASSWORD_CHARS = /^[A-Za-z0-9_.!@#%+-]+$/;
+const ARK_PASSWORD_MESSAGE = "Use letters, numbers and _ . ! @ # % + - only.";
 export const ArkSettingsSchema = z.object({
     game: z.literal("ark"),
     SERVER_MAP: z.enum([
@@ -178,8 +181,8 @@ export const ArkSettingsSchema = z.object({
         "Fjordur",
     ]).default("TheIsland"),
     // required: the image's default password is public
-    SERVER_PASSWORD: z.string().min(1, "Server password is required.").meta({ secret: true }),
-    ADMIN_PASSWORD: z.string().min(1, "Admin password is required.").meta({ secret: true }),
+    SERVER_PASSWORD: z.string().min(1, "Server password is required.").regex(ARK_PASSWORD_CHARS, ARK_PASSWORD_MESSAGE).meta({ secret: true }),
+    ADMIN_PASSWORD: z.string().min(1, "Admin password is required.").regex(ARK_PASSWORD_CHARS, ARK_PASSWORD_MESSAGE).meta({ secret: true }),
     GAME_MOD_IDS: z.string()
         .regex(/^(\d+(,\d+)*)?$/, "Comma-separated Steam Workshop IDs, e.g. 731604991,1404697612")
         .default(""),
@@ -216,6 +219,13 @@ export const CreateServerRequestSchema = z.object({
   game_settings: GameSettingsSchema,
   admin_password: z.string().optional(),
 }).superRefine((req, ctx) => {
+  if (req.game_settings.game !== req.core_settings.game_container) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["game_settings", "game"],
+      message: `Settings are for "${req.game_settings.game}" but the server is "${req.core_settings.game_container}".`,
+    });
+  }
   const min = minRamFor(req.core_settings.game_container);
   if (req.core_settings.ram_alloc_mb < min) {
     ctx.addIssue({

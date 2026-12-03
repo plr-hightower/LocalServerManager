@@ -3,8 +3,8 @@
         <button v-if="!isRunning" class="btn btn--primary btn--sm" :disabled="pending" @click="start">
             {{ pending ? '…' : 'Start' }}
         </button>
-        <button v-else class="btn btn--sm" :disabled="pending" @click="stop">
-            {{ pending ? '…' : 'Stop' }}
+        <button v-else class="btn btn--sm" :disabled="pending || isStopping" @click="stop">
+            {{ isStopping ? 'Stopping…' : pending ? '…' : 'Stop' }}
         </button>
         <button
             v-if="showDownload && canDownload"
@@ -28,8 +28,10 @@ const props = defineProps<{ server: ServerSettingsS; showDownload?: boolean }>()
 const { start, stop, pending } = useServerStatus(() => props.server);
 const { download, pending: downloadPending, error: downloadError } = useWorldManager(() => props.server);
 
+const isStopping = computed(() => props.server.core_settings.status === 'stopping');
+
 const isRunning = computed(() =>
-    ['started', 'starting'].includes(props.server.core_settings.status),
+    ['started', 'starting', 'stopping'].includes(props.server.core_settings.status),
 );
 
 const canDownload = computed(() => props.server.core_settings.status === 'stopped');

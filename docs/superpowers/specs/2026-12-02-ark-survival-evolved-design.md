@@ -309,3 +309,9 @@ No changes needed in `game.service.ts` (dynamic import by game name) or the DB
   survive a restart (arkmanager passes session/password on the command line;
   multipliers in the ini should be untouched). If they are overwritten, note
   it in the README rather than expanding scope.
+
+## 10. Changes after review (2026-12-03)
+
+- Docker's `kill` event (sent when a stop begins) now maps to `stopping`; only `die`/`stop` mark a server `stopped`, so `Saved/` stays read-only during ARK's up-to-5-minute save.
+- The rebuild RAM floor applies only when RAM actually changes; the detail page keeps the current size in the dropdown.
+- ARK passwords are limited to `[A-Za-z0-9_.!@#%+-]`; create requests must have `game_settings.game === core_settings.game_container`.

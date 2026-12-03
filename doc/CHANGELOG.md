@@ -7,8 +7,12 @@
 
 ### Fixed
 - World and file downloads now show the server's error (e.g. server still running, save folder not created yet) instead of the browser saving a failed download.
+- A server now shows *stopping* until its container has really exited, so files can't be downloaded or uploaded while the game is still saving.
+- Rebuilding a server no longer re-checks the RAM floor when RAM isn't changed.
+- Creating a server rejects game settings that belong to a different game.
 
 ### Changed
+- ARK server and admin passwords are limited to letters, numbers and `_ . ! @ # % + -`, since other characters break ARK's launch options.
 
 ## [1.0.1] 18 September 2026
 

@@ -128,8 +128,16 @@ const changeServerStatus = async (req: Request, res: Response) => {
             await startContainer(containerId);
             await db.updateServerStatus(serverSettings.core_settings.server_id!, "started");
         } else if (action === "stopped" || action === "stopping"){
-            await stopContainer(containerId);
-            await db.updateServerStatus(serverSettings.core_settings.server_id!, "stopped");
+            const serverId = serverSettings.core_settings.server_id!;
+            // keeps files read-only until the game has finished saving
+            await db.updateServerStatus(serverId, "stopping");
+            try {
+                await stopContainer(containerId);
+            } catch (err) {
+                await db.updateServerStatus(serverId, serverSettings.core_settings.status);
+                throw err;
+            }
+            await db.updateServerStatus(serverId, "stopped");
         } else {
             return res.status(400).json({ error: "Invalide action"});
         }
@@ -247,7 +255,7 @@ const recreateServer = async (req: Request, res: Response) => {
         const ramAllocMb = request.ram_alloc_mb ?? stored.ram_alloc_mb;
         const minRamMb = minRamFor(stored.game_container);
         // only on RAM change, so a raised floor can't lock out existing servers
-        if (request.ram_alloc_mb !== undefined && ramAllocMb < minRamMb) {
+        if (ramAllocMb !== stored.ram_alloc_mb && ramAllocMb < minRamMb) {
             return res.status(400).json({ error: `${stored.game_container} needs at least ${minRamMb / 1024} GB of RAM.` });
         }
         if (ramAllocMb !== stored.ram_alloc_mb && !await canFitRam(db, stored, ramAllocMb)) {

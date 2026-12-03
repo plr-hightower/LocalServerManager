@@ -101,9 +101,10 @@ const { fields, model, validateField } = useServerForm(
     { initial: () => server.value?.game_settings, readonly: true },
 );
 
-// hide sizes below the game's RAM floor
+// hide sizes below the game's RAM floor, except the server's current size
 const ramOptions = computed(() => [...RamAllocMbEnum.values]
-    .filter(r => r >= minRamFor(server.value?.core_settings.game_container ?? 'minecraft')));
+    .filter(r => r >= minRamFor(server.value?.core_settings.game_container ?? 'minecraft')
+        || r === server.value?.core_settings.ram_alloc_mb));
 
 // hidden settings are omitted; legacy servers (no env_visibility) fall back to per-field defaults
 const visibleFields = computed(() => {

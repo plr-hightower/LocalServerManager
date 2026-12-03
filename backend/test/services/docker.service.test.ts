@@ -475,6 +475,19 @@ describe('watchContainerEvents', () => {
     expect(mockDb.updateServerStatusByContainerId).toHaveBeenCalledWith('abc', 'stopped')
   })
 
+  it('marks a kill event as "stopping" so files stay locked until die', async () => {
+    const emitter = new EventEmitter()
+    mocks.dockerInstance.getEvents.mockResolvedValue(emitter)
+
+    const mockDb = { updateServerStatusByContainerId: vi.fn().mockResolvedValue(undefined) }
+    await watchContainerEvents(mockDb as unknown as DbService)
+
+    emitter.emit('data', Buffer.from(JSON.stringify({ id: 'abc', status: 'kill' })))
+    await new Promise(r => setImmediate(r))
+
+    expect(mockDb.updateServerStatusByContainerId).toHaveBeenCalledWith('abc', 'stopping')
+  })
+
   it('does not call updateServerStatusByContainerId for unknown events', async () => {
     const emitter = new EventEmitter()
     mocks.dockerInstance.getEvents.mockResolvedValue(emitter)

@@ -48,6 +48,24 @@ describe('ArkSettingsSchema', () => {
   it('rejects an unknown map', () => {
     expect(ArkSettingsSchema.safeParse({ ...arkSettings, SERVER_MAP: 'Narnia' }).success).toBe(false)
   })
+
+  it.each(['pw?ServerAdminPassword=x', 'two words', 'quo"te', "it's"])('rejects password %j that would break the launch URL', (pw) => {
+    expect(ArkSettingsSchema.safeParse({ ...arkSettings, SERVER_PASSWORD: pw }).success).toBe(false)
+    expect(ArkSettingsSchema.safeParse({ ...arkSettings, ADMIN_PASSWORD: pw }).success).toBe(false)
+  })
+
+  it('accepts passwords with the allowed symbols', () => {
+    expect(ArkSettingsSchema.safeParse({ ...arkSettings, SERVER_PASSWORD: 'Dodo_lvl.5!@#%+-' }).success).toBe(true)
+  })
+})
+
+describe('CreateServerRequestSchema game match', () => {
+  it('rejects game_settings for a different game', () => {
+    const req = { ...createRequest({ game: 'minecraft' }, 8192), core_settings: { ...createRequest({ game: 'minecraft' }, 8192).core_settings, game_container: 'ark' } }
+    const result = CreateServerRequestSchema.safeParse(req)
+    expect(result.success).toBe(false)
+    expect(result.error!.issues.map(i => i.path)).toContainEqual(['game_settings', 'game'])
+  })
 })
 
 describe('per-game RAM floor', () => {
