@@ -3,16 +3,17 @@
 ## [Unreleased]
 
 ### Added
-- ARK: Survival Evolved support (`hermsi/ark-server`): three UDP ports per server, 8 GB RAM minimum, world download and file manager limited to the `Saved/` folder, 5-minute stop timeout so the world saves, pinned to the frozen `preaquatica` Steam branch (server v358.24, which Steam clients on that branch, v358.26, join).
+- Added ARK: Survival Evolved servers (pre-Aquatica branch, 8 GB RAM minimum).
+- Added a per-game minimum RAM and stop timeout.
 
 ### Fixed
-- World and file downloads now show the server's error (e.g. server still running, save folder not created yet) instead of the browser saving a failed download.
-- A server now shows *stopping* until its container has really exited, so files can't be downloaded or uploaded while the game is still saving.
+- Download errors now show in the UI instead of downloading an error file.
+- Servers show "Stopping…" until the game has finished saving.
 - Rebuilding a server no longer re-checks the RAM floor when RAM isn't changed.
-- Creating a server rejects game settings that belong to a different game.
+- Creating a server rejects settings from a different game.
 
 ### Changed
-- ARK server and admin passwords are limited to letters, numbers and `_ . ! @ # % + -`, since other characters break ARK's launch options.
+- ARK passwords only allow letters, numbers and `_ . ! @ # % + -`.
 
 ## [1.0.1] 18 September 2026
 
