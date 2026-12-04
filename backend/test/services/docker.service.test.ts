@@ -128,6 +128,18 @@ describe('createContainer', () => {
     expect(call.name).toBe('test-server')
   })
 
+  it('sets StopTimeout when the manifest asks for a longer stop', async () => {
+    await createContainer(baseServer, { ...baseManifest, stopTimeoutSeconds: 300 })
+    const call = mocks.dockerInstance.createContainer.mock.calls[0][0]
+    expect(call.StopTimeout).toBe(300)
+  })
+
+  it('leaves StopTimeout unset otherwise (Docker default)', async () => {
+    await createContainer(baseServer, baseManifest)
+    const call = mocks.dockerInstance.createContainer.mock.calls[0][0]
+    expect('StopTimeout' in call).toBe(false)
+  })
+
   it('sets Memory from ram_alloc_mb converted to bytes', async () => {
     await createContainer(baseServer, baseManifest)
     const call = mocks.dockerInstance.createContainer.mock.calls[0][0]
@@ -461,6 +473,19 @@ describe('watchContainerEvents', () => {
     await new Promise(r => setImmediate(r))
 
     expect(mockDb.updateServerStatusByContainerId).toHaveBeenCalledWith('abc', 'stopped')
+  })
+
+  it('marks a kill event as "stopping" so files stay locked until die', async () => {
+    const emitter = new EventEmitter()
+    mocks.dockerInstance.getEvents.mockResolvedValue(emitter)
+
+    const mockDb = { updateServerStatusByContainerId: vi.fn().mockResolvedValue(undefined) }
+    await watchContainerEvents(mockDb as unknown as DbService)
+
+    emitter.emit('data', Buffer.from(JSON.stringify({ id: 'abc', status: 'kill' })))
+    await new Promise(r => setImmediate(r))
+
+    expect(mockDb.updateServerStatusByContainerId).toHaveBeenCalledWith('abc', 'stopping')
   })
 
   it('does not call updateServerStatusByContainerId for unknown events', async () => {

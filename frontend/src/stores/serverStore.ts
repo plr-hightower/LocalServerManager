@@ -84,11 +84,17 @@ export const useServerStore = defineStore('servers', () => {
     }
 
     async function changeStatus(server: ServerSettingsS, action: StatusE) {
-        await api.post<{ success: boolean }>('/server/status', {
-            name: server.core_settings.name,
-            action,
-        });
-        await fetchServers();
+        // a stop only returns once the game has saved, so show it as stopping meanwhile
+        const local = getById(server.core_settings.server_id!);
+        if (action === 'stopped' && local) local.core_settings.status = 'stopping';
+        try {
+            await api.post<{ success: boolean }>('/server/status', {
+                name: server.core_settings.name,
+                action,
+            });
+        } finally {
+            await fetchServers();
+        }
     }
 
     // health is transient/per-container, so the action returns it rather than storing it

@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-export const GameEnum = z.enum(["minecraft","valheim","palworld"]);
+export const GameEnum = z.enum(["minecraft","valheim","palworld","ark"]);
 export const RamAllocMbEnum = z.literal([ 1024, 2048, 4096, 8192, 12288]);
 export const StatusEnum = z.enum(["started","starting","stopped","stopping","error"]);
 
@@ -160,12 +160,51 @@ export const PalworldSettingsSchema = z.object({
     BUILDING_NAME_DISPLAY_CACHE_TTL_SECONDS: z.number().default(60),
 });
 
+// ARK: Survival Evolved; name, players and ports come from core_settings.
+// ARK passes passwords in a ?Key=Value launch URL, so separators would break it
+const ARK_PASSWORD_CHARS = /^[A-Za-z0-9_.!@#%+-]+$/;
+const ARK_PASSWORD_MESSAGE = "Use letters, numbers and _ . ! @ # % + - only.";
+export const ArkSettingsSchema = z.object({
+    game: z.literal("ark"),
+    SERVER_MAP: z.enum([
+        "TheIsland",
+        "TheCenter",
+        "ScorchedEarth_P",
+        "Ragnarok",
+        "Aberration_P",
+        "Extinction",
+        "Valguero_P",
+        "Genesis",
+        "Gen2",
+        "CrystalIsles",
+        "LostIsland",
+        "Fjordur",
+    ]).default("TheIsland"),
+    // required: the image's default password is public
+    SERVER_PASSWORD: z.string().min(1, "Server password is required.").regex(ARK_PASSWORD_CHARS, ARK_PASSWORD_MESSAGE).meta({ secret: true }),
+    ADMIN_PASSWORD: z.string().min(1, "Admin password is required.").regex(ARK_PASSWORD_CHARS, ARK_PASSWORD_MESSAGE).meta({ secret: true }),
+    GAME_MOD_IDS: z.string()
+        .regex(/^(\d+(,\d+)*)?$/, "Comma-separated Steam Workshop IDs, e.g. 731604991,1404697612")
+        .default(""),
+    DISABLE_BATTLEYE: z.boolean().default(true),
+});
+
 // all possible settings depending on the game
 export const GameSettingsSchema = z.discriminatedUnion("game",[
     MinecraftSettingsSchema,
     ValheimSettingsSchema,
     PalworldSettingsSchema,
+    ArkSettingsSchema,
 ]);
+
+// Minimum RAM a game needs to run at all; games without an entry have no floor.
+export const GAME_MIN_RAM_MB: Partial<Record<GameE, RamAllocMbE>> = {
+    ark: 8192,
+};
+
+export function minRamFor(game: GameE): number {
+    return GAME_MIN_RAM_MB[game] ?? 0;
+}
 
 // Since we don't want the user to play with certain values, we ommit them
 export const CreateServerRequestSchema = z.object({
@@ -179,6 +218,22 @@ export const CreateServerRequestSchema = z.object({
   }),
   game_settings: GameSettingsSchema,
   admin_password: z.string().optional(),
+}).superRefine((req, ctx) => {
+  if (req.game_settings.game !== req.core_settings.game_container) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["game_settings", "game"],
+      message: `Settings are for "${req.game_settings.game}" but the server is "${req.core_settings.game_container}".`,
+    });
+  }
+  const min = minRamFor(req.core_settings.game_container);
+  if (req.core_settings.ram_alloc_mb < min) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["core_settings", "ram_alloc_mb"],
+      message: `${req.core_settings.game_container} needs at least ${min / 1024} GB of RAM.`,
+    });
+  }
 });
 
 export const DeleteServerRequestSchema = CoreServerSettingsSchema
@@ -218,3 +273,4 @@ export type GameSettingsS = z.infer<typeof GameSettingsSchema>;
 export type ValheimSettingsS = z.infer<typeof ValheimSettingsSchema>;
 export type MinecraftSettingsS = z.infer<typeof MinecraftSettingsSchema>;
 export type PalworldSettingsS = z.infer<typeof PalworldSettingsSchema>;
+export type ArkSettingsS = z.infer<typeof ArkSettingsSchema>;

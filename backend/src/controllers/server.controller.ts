@@ -1,7 +1,7 @@
 import type { NextFunction, Request,Response } from "express";
 
 import { IGameService } from "../interfaces/IGameService.js";
-import { CoreServerSettingsS, CreateServerRequestS, CreateServerRequestSchema, DeleteServerRequestS, DeleteServerRequestSchema, GameManifestS, HealthCheckResponseS, HealthCheckResponseSchema, RecreateServerRequestS, RecreateServerRequestSchema, ServerActionSchema, ServerSettingsS, ServerSettingsSchema, StatusE, StatusEnum } from '@lsm/shared';
+import { CoreServerSettingsS, CreateServerRequestS, CreateServerRequestSchema, DeleteServerRequestS, DeleteServerRequestSchema, GameManifestS, HealthCheckResponseS, HealthCheckResponseSchema, RecreateServerRequestS, RecreateServerRequestSchema, ServerActionSchema, ServerSettingsS, ServerSettingsSchema, StatusE, StatusEnum, minRamFor } from '@lsm/shared';
 import { DbService } from "../repository/db.repository.js";
 import { success, ZodError } from "zod";
 import { createContainer, recreateContainer, removeContainerIfExists, deleteContainer, getDockerStats, startContainer, stopContainer, reconcileStatuses } from "../services/docker.service.js";
@@ -128,8 +128,16 @@ const changeServerStatus = async (req: Request, res: Response) => {
             await startContainer(containerId);
             await db.updateServerStatus(serverSettings.core_settings.server_id!, "started");
         } else if (action === "stopped" || action === "stopping"){
-            await stopContainer(containerId);
-            await db.updateServerStatus(serverSettings.core_settings.server_id!, "stopped");
+            const serverId = serverSettings.core_settings.server_id!;
+            // keeps files read-only until the game has finished saving
+            await db.updateServerStatus(serverId, "stopping");
+            try {
+                await stopContainer(containerId);
+            } catch (err) {
+                await db.updateServerStatus(serverId, serverSettings.core_settings.status);
+                throw err;
+            }
+            await db.updateServerStatus(serverId, "stopped");
         } else {
             return res.status(400).json({ error: "Invalide action"});
         }
@@ -245,6 +253,11 @@ const recreateServer = async (req: Request, res: Response) => {
         }
 
         const ramAllocMb = request.ram_alloc_mb ?? stored.ram_alloc_mb;
+        const minRamMb = minRamFor(stored.game_container);
+        // only on RAM change, so a raised floor can't lock out existing servers
+        if (ramAllocMb !== stored.ram_alloc_mb && ramAllocMb < minRamMb) {
+            return res.status(400).json({ error: `${stored.game_container} needs at least ${minRamMb / 1024} GB of RAM.` });
+        }
         if (ramAllocMb !== stored.ram_alloc_mb && !await canFitRam(db, stored, ramAllocMb)) {
             return res.status(400).json({ error: "Not enough RAM available for the requested allocation." });
         }

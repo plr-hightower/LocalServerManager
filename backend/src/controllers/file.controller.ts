@@ -11,6 +11,7 @@ import {
 import { listDirectory, deleteEntry, resolveUploadDir, writeUploadedFile } from '../services/file.service.js';
 import { verifyManagerPassword } from '../services/password.service.js';
 import { getGameService } from '../services/game.service.js';
+import { MissingSaveFolderError } from '../services/errors.js';
 
 const db = new DbService();
 
@@ -32,6 +33,9 @@ const listFiles = async (req: Request, res: Response) => {
     } catch (err: unknown) {
         if (err instanceof ZodError) {
             return res.status(400).json({ error: "Invalid request", details: err.issues });
+        }
+        if (err instanceof MissingSaveFolderError) {
+            return res.status(409).json({ error: err.message });
         }
         if (err instanceof Error) {
             return res.status(400).json({ error: "Failed to list files", details: err.message });
@@ -61,6 +65,9 @@ const deleteFiles = async (req: Request, res: Response) => {
     } catch (err: unknown) {
         if (err instanceof ZodError) {
             return res.status(400).json({ error: "Invalid request", details: err.issues });
+        }
+        if (err instanceof MissingSaveFolderError) {
+            return res.status(409).json({ error: err.message });
         }
         if (err instanceof Error) {
             return res.status(400).json({ error: "Failed to delete", details: err.message });
@@ -106,6 +113,9 @@ const uploadFiles = async (req: Request, res: Response) => {
         await cleanup();
         if (err instanceof ZodError) {
             return res.status(400).json({ error: "Invalid request", details: err.issues });
+        }
+        if (err instanceof MissingSaveFolderError) {
+            return res.status(409).json({ error: err.message });
         }
         if (err instanceof Error) {
             return res.status(400).json({ error: "Failed to upload files", details: err.message });

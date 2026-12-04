@@ -8,6 +8,21 @@
 
 ### Changed
 
+## [1.1.0] 3 December 2026
+
+### Added
+- Added ARK: Survival Evolved servers (pre-Aquatica branch, 8 GB RAM minimum).
+- Added a per-game minimum RAM and stop timeout.
+
+### Fixed
+- Download errors now show in the UI instead of downloading an error file.
+- Servers show "Stopping…" until the game has finished saving.
+- Rebuilding a server no longer re-checks the RAM floor when RAM isn't changed.
+- Creating a server rejects settings from a different game.
+
+### Changed
+- ARK passwords only allow letters, numbers and `_ . ! @ # % + -`.
+
 ## [1.0.1] 18 September 2026
 
 ### Added
