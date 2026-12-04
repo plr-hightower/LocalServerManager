@@ -4,6 +4,7 @@ import {
   CreateServerRequestSchema,
   GameManifestSchema,
   VolumeMountSchema,
+  maxRamFor,
   minRamFor,
 } from '@lsm/shared'
 
@@ -117,5 +118,23 @@ describe('GameManifestSchema.stopTimeoutSeconds', () => {
 
   it('rejects zero', () => {
     expect(GameManifestSchema.safeParse({ ...base, stopTimeoutSeconds: 0 }).success).toBe(false)
+  })
+})
+
+describe('per-game RAM cap', () => {
+  it('allows 16 GB for ark and 12 GB for other games', () => {
+    expect(maxRamFor('ark')).toBe(16384)
+    expect(maxRamFor('minecraft')).toBe(12288)
+  })
+
+  it('accepts an ark server at 16 GB', () => {
+    expect(CreateServerRequestSchema.safeParse(createRequest(arkSettings, 16384)).success).toBe(true)
+  })
+
+  it('rejects 16 GB for other games on the ram field', () => {
+    const result = CreateServerRequestSchema.safeParse(createRequest({ game: 'minecraft' }, 16384))
+    expect(result.success).toBe(false)
+    expect(result.error!.issues[0].path).toEqual(['core_settings', 'ram_alloc_mb'])
+    expect(result.error!.issues[0].message).toBe('minecraft can use at most 12 GB of RAM.')
   })
 })
