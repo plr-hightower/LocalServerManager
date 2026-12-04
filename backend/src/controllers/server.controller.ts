@@ -1,7 +1,7 @@
 import type { NextFunction, Request,Response } from "express";
 
 import { IGameService } from "../interfaces/IGameService.js";
-import { CoreServerSettingsS, CreateServerRequestS, CreateServerRequestSchema, DeleteServerRequestS, DeleteServerRequestSchema, GameManifestS, HealthCheckResponseS, HealthCheckResponseSchema, RecreateServerRequestS, RecreateServerRequestSchema, ServerActionSchema, ServerSettingsS, ServerSettingsSchema, StatusE, StatusEnum, minRamFor } from '@lsm/shared';
+import { CoreServerSettingsS, CreateServerRequestS, CreateServerRequestSchema, DeleteServerRequestS, DeleteServerRequestSchema, GameManifestS, HealthCheckResponseS, HealthCheckResponseSchema, RecreateServerRequestS, RecreateServerRequestSchema, ServerActionSchema, ServerSettingsS, ServerSettingsSchema, StatusE, StatusEnum, maxRamFor, minRamFor } from '@lsm/shared';
 import { DbService } from "../repository/db.repository.js";
 import { success, ZodError } from "zod";
 import { createContainer, recreateContainer, removeContainerIfExists, deleteContainer, getDockerStats, startContainer, stopContainer, reconcileStatuses } from "../services/docker.service.js";
@@ -257,6 +257,10 @@ const recreateServer = async (req: Request, res: Response) => {
         // only on RAM change, so a raised floor can't lock out existing servers
         if (ramAllocMb !== stored.ram_alloc_mb && ramAllocMb < minRamMb) {
             return res.status(400).json({ error: `${stored.game_container} needs at least ${minRamMb / 1024} GB of RAM.` });
+        }
+        const maxRamMb = maxRamFor(stored.game_container);
+        if (ramAllocMb !== stored.ram_alloc_mb && ramAllocMb > maxRamMb) {
+            return res.status(400).json({ error: `${stored.game_container} can use at most ${maxRamMb / 1024} GB of RAM.` });
         }
         if (ramAllocMb !== stored.ram_alloc_mb && !await canFitRam(db, stored, ramAllocMb)) {
             return res.status(400).json({ error: "Not enough RAM available for the requested allocation." });

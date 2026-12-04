@@ -1,7 +1,7 @@
 import * as z from "zod";
 
 export const GameEnum = z.enum(["minecraft","valheim","palworld","ark"]);
-export const RamAllocMbEnum = z.literal([ 1024, 2048, 4096, 8192, 12288]);
+export const RamAllocMbEnum = z.literal([ 1024, 2048, 4096, 8192, 12288, 16384]);
 export const StatusEnum = z.enum(["started","starting","stopped","stopping","error"]);
 
 export const CoreServerSettingsSchema = z.object({
@@ -206,6 +206,15 @@ export function minRamFor(game: GameE): number {
     return GAME_MIN_RAM_MB[game] ?? 0;
 }
 
+// Most RAM a game may get; games without an entry stop at 12 GB.
+export const GAME_MAX_RAM_MB: Partial<Record<GameE, RamAllocMbE>> = {
+    ark: 16384,
+};
+
+export function maxRamFor(game: GameE): number {
+    return GAME_MAX_RAM_MB[game] ?? 12288;
+}
+
 // Since we don't want the user to play with certain values, we ommit them
 export const CreateServerRequestSchema = z.object({
   core_settings: CoreServerSettingsSchema.omit({
@@ -232,6 +241,14 @@ export const CreateServerRequestSchema = z.object({
       code: "custom",
       path: ["core_settings", "ram_alloc_mb"],
       message: `${req.core_settings.game_container} needs at least ${min / 1024} GB of RAM.`,
+    });
+  }
+  const max = maxRamFor(req.core_settings.game_container);
+  if (req.core_settings.ram_alloc_mb > max) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["core_settings", "ram_alloc_mb"],
+      message: `${req.core_settings.game_container} can use at most ${max / 1024} GB of RAM.`,
     });
   }
 });

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- ARK servers can use up to 16 GB of RAM; other games stay at 12 GB max.
 
 ### Fixed
 
