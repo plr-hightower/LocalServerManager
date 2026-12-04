@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Added
+
+### Fixed
+
+### Changed
+
+## [1.1.0] 3 December 2026
+
+### Added
 - Added ARK: Survival Evolved servers (pre-Aquatica branch, 8 GB RAM minimum).
 - Added a per-game minimum RAM and stop timeout.
 
