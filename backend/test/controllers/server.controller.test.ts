@@ -538,6 +538,26 @@ describe('changeServerStatus', () => {
 
     expect(db.updateServerStatus).toHaveBeenCalledWith(1, 'stopped')
   })
+
+  it('marks the server "stopping" until the container has stopped', async () => {
+    const db = makeDbMock({ getServerByName: vi.fn().mockResolvedValue(startedServer) })
+    vi.mocked(dockerService.stopContainer).mockResolvedValue(undefined)
+
+    await serverController.changeServerStatus(mockReq({ name: 'test-server', action: 'stopped' }), mockRes())
+
+    expect(vi.mocked(db.updateServerStatus).mock.calls.map(c => c[1])).toEqual(['stopping', 'stopped'])
+  })
+
+  it('restores the previous status when the stop fails', async () => {
+    const db = makeDbMock({ getServerByName: vi.fn().mockResolvedValue(startedServer) })
+    vi.mocked(dockerService.stopContainer).mockRejectedValue(new Error('Container is already stopped'))
+
+    const res = mockRes()
+    await serverController.changeServerStatus(mockReq({ name: 'test-server', action: 'stopped' }), res)
+
+    expect(vi.mocked(db.updateServerStatus).mock.calls.map(c => c[1])).toEqual(['stopping', startedServer.core_settings.status])
+    expect(res.status).toHaveBeenCalledWith(500)
+  })
 })
 
 // ── deleteServer ──────────────────────────────────────────────────────────────
@@ -780,6 +800,41 @@ describe('recreateServer', () => {
     const passed = vi.mocked(dockerService.recreateContainer).mock.calls[0][0]
     expect(passed.core_settings.ram_alloc_mb).toBe(8192)
     expect(db.updateServerSettings.mock.calls[0][1].core_settings.ram_alloc_mb).toBe(8192)
+  })
+
+  it('rejects shrinking an ark server below its 8 GB floor', async () => {
+    const arkServer = {
+      core_settings: { ...stoppedServer.core_settings, game_container: 'ark', ram_alloc_mb: 8192, host_port: 7777, default_host_port: '7777' },
+      game_settings: { game: 'ark', SERVER_MAP: 'TheIsland', SERVER_PASSWORD: 'p', ADMIN_PASSWORD: 'a', GAME_MOD_IDS: '', DISABLE_BATTLEYE: true },
+    } as ServerSettingsS
+    const db = makeDbMock({ getServerByName: vi.fn().mockResolvedValue(arkServer) })
+
+    const res = mockRes()
+    await serverController.recreateServer(
+      mockReq({ name: 'test-server', password: 'secret', ram_alloc_mb: 4096 }), res)
+
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(vi.mocked(res.json).mock.calls[0][0]).toEqual({ error: 'ark needs at least 8 GB of RAM.' })
+    expect(dockerService.recreateContainer).not.toHaveBeenCalled()
+    expect(db.updateServerSettings).not.toHaveBeenCalled()
+  })
+
+  it('still rebuilds a server already below its floor when RAM is unchanged', async () => {
+    const arkServer = {
+      core_settings: { ...stoppedServer.core_settings, game_container: 'ark', ram_alloc_mb: 4096, host_port: 7777, default_host_port: '7777' },
+      game_settings: { game: 'ark', SERVER_MAP: 'TheIsland', SERVER_PASSWORD: 'p', ADMIN_PASSWORD: 'a', GAME_MOD_IDS: '', DISABLE_BATTLEYE: true },
+    } as ServerSettingsS
+    makeDbMock({ getServerByName: vi.fn().mockResolvedValue(arkServer) })
+    vi.mocked(dockerService.recreateContainer).mockResolvedValue('b'.repeat(64))
+
+    const res = mockRes()
+    await serverController.recreateServer(mockReq({
+      name: 'test-server', password: 'secret', ram_alloc_mb: 4096,
+      game_settings: { ...arkServer.game_settings, SERVER_MAP: 'Ragnarok' },
+    }), res)
+
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(dockerService.recreateContainer).toHaveBeenCalled()
   })
 
   it('rejects a ram_alloc_mb the host cannot fit', async () => {

@@ -25,4 +25,16 @@ describe('useServerForm visibility defaults', () => {
         expect(byKey.ADMIN_PASSWORD.visibility).toBe(false)
         expect(byKey.DIFFICULTY.visibility).toBe(true)
     })
+
+    it('builds the ark form: map select, battleye toggle, hidden passwords', () => {
+        const { fields, model } = useServerForm(() => 'ark')
+        const byKey = Object.fromEntries(fields.value.map(f => [f.key, f]))
+        expect(byKey.SERVER_MAP.type).toBe('select')
+        expect(byKey.SERVER_MAP.default).toBe('TheIsland')
+        expect(byKey.DISABLE_BATTLEYE.type).toBe('boolean')
+        expect(byKey.GAME_MOD_IDS.type).toBe('text')
+        expect(byKey.SERVER_PASSWORD.visibility).toBe(false)
+        expect(byKey.ADMIN_PASSWORD.visibility).toBe(false)
+        expect(model.value.game).toBe('ark')
+    })
 })

@@ -62,6 +62,7 @@ async function createContainer(settings: ServerSettingsS, manifest: GameManifest
         name: settings.core_settings.name,
         Env: manifest.env,
         ExposedPorts,
+        ...(manifest.stopTimeoutSeconds !== undefined && { StopTimeout: manifest.stopTimeoutSeconds }),
         HostConfig: {
             PortBindings,
             Binds: [...manifest.worldVolumes, ...manifest.supportVolumes].map(v => toBind(settings.core_settings.name, v)),
@@ -210,7 +211,8 @@ async function watchContainerEvents(db: DbService): Promise<void> {
             start: "started",
             stop:  "stopped",
             die:   "stopped",
-            kill:  "stopped",
+            // SIGTERM is sent at the start of a stop; die follows once it has exited
+            kill:  "stopping",
         };
 
         const newStatus = statusMap[action];

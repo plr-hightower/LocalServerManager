@@ -3,6 +3,9 @@ import Docker from 'dockerode';
 import type { Response } from 'express';
 import { getManifest } from "./game.service.js";
 import { createRequire } from 'module'; // ESM import
+import fs from 'fs/promises';
+import path from 'path';
+import { MissingSaveFolderError } from './errors.js';
 
 
 const require = createRequire(import.meta.url); // create a require function
@@ -26,11 +29,24 @@ export async function getWorldHostPaths(server: ServerSettingsS, manif?: GameMan
     for (const volume of manifest.worldVolumes) {
         const volumeName = toBind(server.core_settings.name, volume).split(':')[0];
         const info = await docker.getVolume(volumeName).inspect();
-        paths.push(info.Mountpoint);
+
+        if (!volume.subPath) {
+            paths.push(info.Mountpoint);
+            continue;
+        }
+
+        const root = path.join(info.Mountpoint, volume.subPath);
+        try {
+            await fs.access(root);
+        } catch {
+            throw new MissingSaveFolderError();
+        }
+        paths.push(root);
     }
 
     return paths;
 }
+
 
 /// <summary>
 /// Streams a zip archive of the given host directories to the HTTP response.
