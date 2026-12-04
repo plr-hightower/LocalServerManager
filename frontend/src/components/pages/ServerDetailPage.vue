@@ -82,7 +82,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useServerStore } from '@/stores/serverStore';
-import { RamAllocMbEnum, minRamFor, type ServerSettingsS } from '@lsm/shared';
+import { RamAllocMbEnum, maxRamFor, minRamFor, type ServerSettingsS } from '@lsm/shared';
 import { useServerForm } from '@/composables/useServerForm';
 import { useHealthCheck } from '@/composables/useHealthCheck';
 import ServerControls from '@/components/server/ServerControls.vue';
@@ -101,10 +101,13 @@ const { fields, model, validateField } = useServerForm(
     { initial: () => server.value?.game_settings, readonly: true },
 );
 
-// hide sizes below the game's RAM floor, except the server's current size
-const ramOptions = computed(() => [...RamAllocMbEnum.values]
-    .filter(r => r >= minRamFor(server.value?.core_settings.game_container ?? 'minecraft')
-        || r === server.value?.core_settings.ram_alloc_mb));
+// only the sizes the game allows, plus the server's current size
+const ramOptions = computed(() => {
+    const game = server.value?.core_settings.game_container ?? 'minecraft';
+    return [...RamAllocMbEnum.values]
+        .filter(r => (r >= minRamFor(game) && r <= maxRamFor(game))
+            || r === server.value?.core_settings.ram_alloc_mb);
+});
 
 // hidden settings are omitted; legacy servers (no env_visibility) fall back to per-field defaults
 const visibleFields = computed(() => {
