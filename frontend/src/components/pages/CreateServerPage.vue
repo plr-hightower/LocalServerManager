@@ -97,7 +97,7 @@
 <script setup lang="ts">
 import { reactive, ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { GameEnum, RamAllocMbEnum, minRamFor, type GameE, type RamAllocMbE, type CreateServerRequestS } from '@lsm/shared';
+import { GameEnum, RamAllocMbEnum, maxRamFor, minRamFor, type GameE, type RamAllocMbE, type CreateServerRequestS } from '@lsm/shared';
 import { useServerStore } from '@/stores/serverStore';
 import { useServerForm, type FormField } from '@/composables/useServerForm';
 
@@ -117,14 +117,16 @@ const core = reactive({
     manager_password: '',
 });
 
-// hide sizes below the game's RAM floor
+// only the sizes the game allows
 const ramOptions = computed(() => [...RamAllocMbEnum.values]
-    .filter(r => r >= minRamFor(core.game_container)));
+    .filter(r => r >= minRamFor(core.game_container) && r <= maxRamFor(core.game_container)));
 
-// bump RAM up when the new game needs more
+// keep RAM inside the new game's range
 watch(() => core.game_container, (game) => {
     const min = minRamFor(game);
+    const max = maxRamFor(game);
     if (core.ram_alloc_mb < min) core.ram_alloc_mb = min as RamAllocMbE;
+    if (core.ram_alloc_mb > max) core.ram_alloc_mb = max as RamAllocMbE;
 });
 
 const adminPassword = ref('');

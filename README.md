@@ -73,7 +73,7 @@ Details, requirements, and configuration below.
 - Node.js 20+ and npm — only needed for local development; the containers build their own
 - Disk space for game images and worlds (the Minecraft image alone is a few GB)
 - Enough RAM for the servers you intend to run, plus headroom for the host
-- ARK: Survival Evolved needs **at least 8 GB RAM** and about **25 GB of disk per server**. Its first start downloads the game server through SteamCMD and then loads the map, which takes **15–30 minutes**; the card says *started* long before players can join, so follow progress in Dozzle. LSM pins ARK to Steam's frozen **`preaquatica`** branch (the last build before the Aquatica DLC: the server reports v358.24, clients on that branch show v358.26); every player must pick the same branch in Steam → ARK → *Properties → Betas*, or they can't join. Deleting a server keeps its Docker volume, so remove it with `docker volume rm <server-name>` to get the disk space back.
+- ARK: Survival Evolved needs **at least 8 GB RAM** (up to 16 GB for heavily modded servers; other games max out at 12 GB) and about **25 GB of disk per server**. Its first start downloads the game server through SteamCMD and then loads the map, which takes **15–30 minutes**; the card says *started* long before players can join, so follow progress in Dozzle. LSM pins ARK to Steam's frozen **`preaquatica`** branch (the last build before the Aquatica DLC: the server reports v358.24, clients on that branch show v358.26); every player must pick the same branch in Steam → ARK → *Properties → Betas*, or they can't join. Deleting a server keeps its Docker volume, so remove it with `docker volume rm <server-name>` to get the disk space back.
 
 ## Setup
 
